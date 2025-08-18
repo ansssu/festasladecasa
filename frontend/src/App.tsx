@@ -1,5 +1,8 @@
 // App.tsx
 import React, { useState, useEffect } from 'react';
+// As importações do Stripe foram removidas para resolver o erro de compilação.
+// Para uma integração real e segura com Stripe, você precisaria das bibliotecas oficiais
+// @stripe/stripe-js e @stripe/react-stripe-js e um backend para processar pagamentos.
 
 // Main App component
 function App() {
@@ -188,11 +191,14 @@ function App() {
 
       {/* Main Content Area: Show Products or Checkout */}
       {showCheckout ? (
+        // O componente Elements do Stripe.js React SDK foi removido aqui.
+        // A lógica de pagamento agora usa inputs simples e é simulada.
         <CheckoutPage
           cartItems={cart}
           totalPrice={totalCartPrice}
           onPlaceOrder={handlePlaceOrder}
           onBackToCart={handleBackToCart}
+          showMessage={showMessage} // Passando a função showMessage
         />
       ) : (
         <>
@@ -646,14 +652,28 @@ const ShoppingCart = ({ isOpen, onClose, cartItems, onRemoveItem, onUpdateQuanti
 
 
 // CheckoutPage Component
-const CheckoutPage = ({ cartItems, totalPrice, onPlaceOrder, onBackToCart }) => {
+// IMPORTANTE: Para uma integração Stripe PCI Compliant real, você NUNCA deve
+// coletar dados brutos de cartão de crédito no seu frontend.
+// As bibliotecas @stripe/react-stripe-js e @stripe/stripe-js (CardElement)
+// foram projetadas para lidar com isso de forma segura, tokenizando os dados.
+// Esta implementação é uma SIMULAÇÃO para contornar o erro de compilação
+// no ambiente atual, e DEVE SER REPLACADA por uma integração segura em um ambiente de produção.
+const CheckoutPage = ({ cartItems, totalPrice, onPlaceOrder, onBackToCart, showMessage }) => {
+  // Removidas as chamadas useStripe e useElements
+  // const stripe = useStripe();
+  // const elements = useElements();
+
   const [formData, setFormData] = useState({
     name: '',
     address: '',
     email: '',
-    paymentMethod: 'cartao'
+    paymentMethod: 'cartao', // Default to card
+    cardNumber: '',
+    cardExpiry: '',
+    cardCvc: ''
   });
   const [errors, setErrors] = useState({});
+  const [processing, setProcessing] = useState(false); // New state for processing status
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -670,14 +690,44 @@ const CheckoutPage = ({ cartItems, totalPrice, onPlaceOrder, onBackToCart }) => 
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = 'Email inválido.';
     }
+
+    if (formData.paymentMethod === 'cartao') {
+      if (!formData.cardNumber.trim()) newErrors.cardNumber = 'Número do cartão é obrigatório.';
+      if (!formData.cardExpiry.trim()) newErrors.cardExpiry = 'Validade é obrigatória.';
+      if (!formData.cardCvc.trim()) newErrors.cardCvc = 'CVC é obrigatório.';
+      // Adicione validações mais robustas para formato de cartão em uma aplicação real
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (validateForm()) {
-      onPlaceOrder(formData);
+
+    if (!validateForm()) {
+      showMessage('Por favor, preencha todos os campos obrigatórios.');
+      return;
+    }
+
+    setProcessing(true); // Começa o processamento
+
+    if (formData.paymentMethod === 'cartao') {
+      // Simulação de processamento de cartão de crédito.
+      // EM UM AMBIENTE REAL, NUNCA FAÇA ISSO!
+      // Você deveria enviar os dados do cartão de forma segura através do Stripe Element
+      // para um backend para tokenização e criação de PaymentIntent.
+      showMessage('Processando o pagamento do cartão (simulado)...');
+      setTimeout(() => {
+        onPlaceOrder({ ...formData, simulatedPaymentStatus: 'success' });
+        setProcessing(false);
+      }, 2000);
+    } else { // MB Way or other methods (simulated)
+      showMessage('Processando o pedido (MB Way simulado)...');
+      setTimeout(() => {
+        onPlaceOrder(formData);
+        setProcessing(false);
+      }, 2000);
     }
   };
 
@@ -774,24 +824,76 @@ const CheckoutPage = ({ cartItems, totalPrice, onPlaceOrder, onBackToCart }) => 
                   onChange={handleChange}
                   className="form-radio text-rose-600 focus:ring-rose-400"
                 />
-                <span className="ml-2 text-gray-700">MB Way</span>
+                <span className="ml-2 text-gray-700">MB Way (Simulado)</span>
               </label>
             </div>
           </div>
+
+          {formData.paymentMethod === 'cartao' && (
+            <div className="mt-4 p-3 border border-rose-300 rounded-md">
+              <label htmlFor="cardNumber" className="block text-gray-700 text-sm font-semibold mb-1">Número do Cartão:</label>
+              <input
+                type="text"
+                id="cardNumber"
+                name="cardNumber"
+                value={formData.cardNumber}
+                onChange={handleChange}
+                className={`w-full rounded-md border ${errors.cardNumber ? 'border-red-500' : 'border-gray-300'} px-3 py-2 focus:ring-rose-400 focus:border-rose-400 transition mb-2`}
+                placeholder="XXXX XXXX XXXX XXXX"
+              />
+              {errors.cardNumber && <p className="text-red-500 text-xs mt-1">{errors.cardNumber}</p>}
+
+              <div className="flex space-x-4">
+                <div className="flex-1">
+                  <label htmlFor="cardExpiry" className="block text-gray-700 text-sm font-semibold mb-1">Validade (MM/AA):</label>
+                  <input
+                    type="text"
+                    id="cardExpiry"
+                    name="cardExpiry"
+                    value={formData.cardExpiry}
+                    onChange={handleChange}
+                    className={`w-full rounded-md border ${errors.cardExpiry ? 'border-red-500' : 'border-gray-300'} px-3 py-2 focus:ring-rose-400 focus:border-rose-400 transition`}
+                    placeholder="MM/AA"
+                  />
+                  {errors.cardExpiry && <p className="text-red-500 text-xs mt-1">{errors.cardExpiry}</p>}
+                </div>
+                <div className="flex-1">
+                  <label htmlFor="cardCvc" className="block text-gray-700 text-sm font-semibold mb-1">CVC:</label>
+                  <input
+                    type="text"
+                    id="cardCvc"
+                    name="cardCvc"
+                    value={formData.cardCvc}
+                    onChange={handleChange}
+                    className={`w-full rounded-md border ${errors.cardCvc ? 'border-red-500' : 'border-gray-300'} px-3 py-2 focus:ring-rose-400 focus:border-rose-400 transition`}
+                    placeholder="XXX"
+                  />
+                  {errors.cardCvc && <p className="text-red-500 text-xs mt-1">{errors.cardCvc}</p>}
+                </div>
+              </div>
+              <p className="text-red-600 text-xs mt-2 font-semibold">
+                IMPORTANTE: Em uma aplicação real, você NUNCA deve coletar dados brutos do cartão.
+                Use a biblioteca `@stripe/react-stripe-js` com `CardElement` para PCI compliance e segurança.
+                Esta é uma SIMULAÇÃO para fins de demonstração.
+              </p>
+            </div>
+          )}
 
           <div className="flex justify-between items-center pt-4">
             <button
               type="button"
               onClick={onBackToCart}
               className="rounded-full bg-gray-200 text-gray-700 px-6 py-2.5 font-semibold shadow-md hover:bg-gray-300 transition duration-300"
+              disabled={processing} // Desabilita durante o processamento
             >
               ← Voltar ao Carrinho
             </button>
             <button
               type="submit"
               className="rounded-full bg-fuchsia-600 text-white px-8 py-3 font-semibold shadow-lg hover:bg-fuchsia-700 transition duration-300 focus:outline-none focus:ring-4 focus:ring-fuchsia-400"
+              disabled={processing} // Desabilita durante o processamento
             >
-              Confirmar Pedido!
+              {processing ? 'Processando...' : 'Confirmar Pedido!'}
             </button>
           </div>
         </form>
